@@ -52,3 +52,9 @@ button.photo-button small { color: #cfe3d8; }
 .tl-panel { max-height: 92vh; overflow-y: auto; }
 
 .tl-update { color: #fff !important; background: #1f6f43; padding: 6px 10px; border-radius: 999px; font-weight: 700; cursor: pointer; }
+
+/* Pricing tab: the Pricing page in a frame over the capture screen (both stay loaded). */
+.tl-pricing { position: fixed; inset: 0; z-index: 80; background: #f2efe8; }
+.tl-pricing[hidden] { display: none; }
+.tl-pricing iframe { display: block; width: 100%; height: 100%; border: 0; }
+html.tl-noscroll, html.tl-noscroll body { overflow: hidden; }

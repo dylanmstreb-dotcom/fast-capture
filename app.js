@@ -206,10 +206,41 @@
 
   // ---------- Wire up ----------
   $('tlBurst').onclick = openCamera;
-  // Pricing is still the Google page. Open it in its own view, so this app (and the item being
-  // captured) stays open underneath, and tell the page it was opened from the app.
+  // ---------- Pricing tab ----------
+  // With server 2.5.2 or newer, Pricing runs inside the app: pricing.html in a frame over the capture
+  // screen. Switching tabs only shows or hides the frame, so both keep their place. With an older
+  // server the Pricing tab opens the Google page in its own view, as before.
+  function serverVersion() {
+    var v = (window.__tlServer && window.__tlServer.version) || '';
+    if (!v) { try { v = localStorage.getItem('tlApp.server') || ''; } catch (e) { v = ''; } }
+    return String(v).split('.').map(function (n) { return parseInt(n, 10) || 0; });
+  }
+  function pricingInApp() {
+    var v = serverVersion(), need = [2, 5, 2];
+    for (var i = 0; i < 3; i++) { if ((v[i] || 0) !== need[i]) return (v[i] || 0) > need[i]; }
+    return true;
+  }
+  function showPricing() {
+    var frame = $('tlPricingFrame');
+    if (!frame.getAttribute('src')) frame.setAttribute('src', 'pricing.html');
+    else {
+      // Coming back to the list: fetch it again, so items captured a moment ago are there.
+      try {
+        var doc = frame.contentDocument, list = doc && doc.getElementById('listView');
+        if (list && !list.hidden) doc.getElementById('refreshButton').click();
+      } catch (e) { /* frame still loading */ }
+    }
+    $('tlPricingPanel').hidden = false;
+    document.documentElement.classList.add('tl-noscroll');
+  }
+  window.tlShowCapture = function () {
+    $('tlPricingPanel').hidden = true;
+    document.documentElement.classList.remove('tl-noscroll');
+  };
   var pricingLink = $('pricingLink');
-  if (pricingLink) pricingLink.addEventListener('click', function () {
+  if (pricingLink) pricingLink.addEventListener('click', function (event) {
+    if (pricingInApp()) { event.preventDefault(); showPricing(); return; }
+    // Older server: the Google page, in its own view, told that it was opened from the app.
     pricingLink.target = '_blank';
     pricingLink.rel = 'noopener';
     if (!/[?&]from=app/.test(pricingLink.href)) pricingLink.href += (pricingLink.href.indexOf('?') >= 0 ? '&' : '?') + 'from=app';
@@ -245,7 +276,7 @@
   // otherwise the build line turns into an "Update ready" button, so no half-entered item is lost.
   function itemInProgress() {
     var label = $('quickLabel'), ob = $('outbox');
-    return !$('tlCam').hidden || !$('tlSettings').hidden ||
+    return !$('tlCam').hidden || !$('tlSettings').hidden || !$('tlPricingPanel').hidden ||
       (window.__tlPhotoCount ? window.__tlPhotoCount() > 0 : false) ||
       !!(label && label.value.trim()) ||
       !!(ob && /saving|waiting/i.test(ob.textContent || ''));

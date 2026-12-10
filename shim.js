@@ -13,7 +13,11 @@
     endSessionV2: function (id) { return ['endSession', { sessionId: id }]; },
     autoEndSessionV2: function (id) { return ['autoEndSession', { sessionId: id }]; },
     saveCaptureV2: function (p) { return ['saveCapture', p || {}]; },
-    addCapturePhotoV2: function (p) { return ['addCapturePhoto', p || {}]; }
+    addCapturePhotoV2: function (p) { return ['addCapturePhoto', p || {}]; },
+    // The Pricing tab (pricing.html, the Apps Script Pricing page built into the app). Server 2.5.2+.
+    listPricingQueueV2: function (o) { return ['pricingQueue', o || {}]; },
+    getPricingPhotoV2: function (id, n) { return ['pricingPhoto', { id: id, index: n }]; },
+    savePricingV2: function (p) { return ['savePricing', p || {}]; }
   };
 
   function readSettings() {
@@ -96,7 +100,8 @@
     if (!s.url || !s.key) return Promise.reject(new Error('This phone is not connected yet. Tap ⚙ at the top to add the app key.'));
     // A request that never gets an answer (weak signal) must not hold the upload queue for ever:
     // give up after a while and let the queue retry. Retries are safe (submissionId, photo names).
-    var limit = window.__tlTimeoutMs || (action === 'ping' || action === 'boxCatalog' ? 30000 : 120000);
+    var quick = { ping: 1, boxCatalog: 1, pricingQueue: 1, savePricing: 1 };
+    var limit = window.__tlTimeoutMs || (quick[action] ? 30000 : 120000);
     var abort = window.AbortController ? new AbortController() : null;
     var timedOut = false;
     var timer = setTimeout(function () { timedOut = true; if (abort) abort.abort(); }, limit);
@@ -133,6 +138,7 @@
         throw new Error(message);
       }
       window.__tlServer = { version: answer.version, user: answer.user };
+      try { localStorage.setItem('tlApp.server', String(answer.version || '')); } catch (e) { /* private mode */ }
       return answer.result;
     });
   }
@@ -148,8 +154,8 @@
       }
     };
     Object.keys(ACTIONS).forEach(function (name) {
-      r[name] = function (arg) {
-        var a = ACTIONS[name](arg);
+      r[name] = function () {
+        var a = ACTIONS[name].apply(null, arguments);
         post(a[0], a[1]).then(function (result) { if (success) success(result); },
           function (error) { if (failure) failure(error); });
       };
