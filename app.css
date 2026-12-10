@@ -38,7 +38,7 @@ button.photo-button small { color: #cfe3d8; }
 .tl-panel h2 { margin: 0 0 4px; font-size: 19px; }
 .tl-panel p { margin: 0 0 12px; color: var(--muted); font-size: 13px; }
 .tl-panel label { display: block; margin: 10px 0 4px; font-size: 13px; font-weight: 700; }
-.tl-panel input { width: 100%; min-height: 46px; padding: 10px 12px; border: 1px solid #cfd5d1; border-radius: 11px; font-size: 15px; }
+.tl-panel input { width: 100%; min-height: 46px; padding: 10px 12px; border: 1px solid #cfd5d1; border-radius: 11px; font-size: 16px; } /* 16px: smaller text makes iPhones zoom in on focus */
 .tl-row { display: flex; gap: 8px; margin-top: 14px; }
 .tl-row button { flex: 1; min-height: 48px; border: 0; border-radius: 12px; font: inherit; font-weight: 800; }
 .tl-primary { background: var(--forest); color: #fff; }
