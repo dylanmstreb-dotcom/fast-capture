@@ -238,7 +238,43 @@
   else if (window.__tlSetupError) showSettings(window.__tlSetupError);
   else { var s0 = window.tlApp.readSettings(); if (!(s0.url && s0.key)) showSettings('This phone is not connected yet.'); }
 
+  // ---------- Updates ----------
+  // The app opens from the copy saved on the phone, and a phone keeps a home-screen app alive in the
+  // background for days, so it has to look for a new build itself: at every start and every time it
+  // comes back to the front. When one has been fetched it loads at once if nothing is in progress;
+  // otherwise the build line turns into an "Update ready" button, so no half-entered item is lost.
+  function itemInProgress() {
+    var label = $('quickLabel'), ob = $('outbox');
+    return !$('tlCam').hidden || !$('tlSettings').hidden ||
+      (window.__tlPhotoCount ? window.__tlPhotoCount() > 0 : false) ||
+      !!(label && label.value.trim()) ||
+      !!(ob && /saving|waiting/i.test(ob.textContent || ''));
+  }
+  function updateReady() {
+    if (!itemInProgress()) { location.reload(); return; }
+    var b = $('tlBuild');
+    b.textContent = 'Update ready · tap to load';
+    b.classList.add('tl-update');
+    b.setAttribute('role', 'button');
+    b.onclick = function () { location.reload(); };
+  }
   if ('serviceWorker' in navigator && window.isSecureContext) {
-    navigator.serviceWorker.register('sw.js').catch(function () {});
+    var hadWorker = !!navigator.serviceWorker.controller;
+    navigator.serviceWorker.addEventListener('controllerchange', function () {
+      if (!hadWorker) { hadWorker = true; return; } // first install on this phone: nothing to swap
+      updateReady();
+    });
+    navigator.serviceWorker.register('sw.js').then(function (reg) {
+      var lastCheck = 0;
+      var check = function () {
+        if (Date.now() - lastCheck < 60000) return; // at most once a minute
+        lastCheck = Date.now();
+        reg.update().catch(function () {});
+      };
+      check();
+      document.addEventListener('visibilitychange', function () { if (!document.hidden) check(); });
+      window.addEventListener('pageshow', check);
+      window.addEventListener('online', check);
+    }).catch(function () {});
   }
 }());

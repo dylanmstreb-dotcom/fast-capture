@@ -50,3 +50,5 @@ button.photo-button small { color: #cfe3d8; }
 .tl-manual { margin-top: 12px; }
 .tl-manual summary { color: var(--forest-2); font-size: 13px; font-weight: 700; cursor: pointer; }
 .tl-panel { max-height: 92vh; overflow-y: auto; }
+
+.tl-update { color: #fff !important; background: #1f6f43; padding: 6px 10px; border-radius: 999px; font-weight: 700; cursor: pointer; }
