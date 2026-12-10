@@ -26,23 +26,30 @@
   // parseSetup takes a whole link or just the part after #. It returns null when the text is not
   // a setup link at all, and throws when it is one but can't be read.
   function parseSetup(text) {
-    var hash = String(text || '').trim();
-    if (hash.indexOf('#') >= 0) hash = hash.slice(hash.indexOf('#') + 1);
-    var params = {};
-    hash.split('&').forEach(function (part) {
-      var at = part.indexOf('=');
-      if (at > 0) params[part.slice(0, at)] = part.slice(at + 1);
-    });
+    // Links copied out of a chat app can arrive changed: "&" turned into "&amp;", "#" and "=" turned
+    // into %23 and %3D, wrapped in other words, or broken over two lines. Undo all of that first.
+    var t = String(text || '').replace(/&amp;/gi, '&').replace(/[​‌‍﻿]/g, '');
+    if (!/(^|[#&?\s])(d|setup)=/.test(t) && /%(23|26|3D)/i.test(t)) {
+      try { t = decodeURIComponent(t); } catch (e) { /* leave it as it is */ }
+    }
+    var pick = function (name, chars) {
+      var m = t.match(new RegExp('(?:^|[#&?\\s])' + name + '=\\s*(' + chars + '+)'));
+      return m ? m[1] : '';
+    };
+    var d = pick('d', '[\\w%-]'), k = pick('k', '[\\w%.~+-]'), p = pick('p', '[\\w%-]'), setup = pick('setup', '[\\w%+/=-]');
+    var plain = function (v) { try { return decodeURIComponent(v); } catch (e) { return v; } };
     var data;
-    if (params.d && params.k) {
-      var exec = function (id) { return 'https://script.google.com/macros/s/' + decodeURIComponent(id).trim() + '/exec'; };
-      data = { url: exec(params.d), key: decodeURIComponent(params.k), pricing: params.p ? exec(params.p) : '' };
-    } else if (params.setup) {
-      var b64 = decodeURIComponent(params.setup).replace(/\s+/g, '').replace(/-/g, '+').replace(/_/g, '/');
+    if (d && k) {
+      var exec = function (id) { return 'https://script.google.com/macros/s/' + plain(id).trim() + '/exec'; };
+      data = { url: exec(d), key: plain(k).replace(/[.]+$/, ''), pricing: p ? exec(p) : '' };
+    } else if (setup) {
+      var b64 = plain(setup).replace(/\s+/g, '').replace(/-/g, '+').replace(/_/g, '/');
       while (b64.length % 4) b64 += '=';
       var bin = atob(b64), bytes = [];
       for (var i = 0; i < bin.length; i++) bytes.push('%' + ('0' + bin.charCodeAt(i).toString(16)).slice(-2));
       data = JSON.parse(decodeURIComponent(bytes.join('')));
+    } else if (d && !k) {
+      throw new Error('the key part (&k=…) is missing');
     } else {
       return null;
     }

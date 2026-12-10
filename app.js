@@ -123,7 +123,12 @@
     if (!text) { $('tlSettingsNote').textContent = 'Nothing to paste yet. Copy the setup link first.'; return false; }
     try {
       if (!window.tlApp.applySetupLink(text)) {
-        $('tlSettingsNote').textContent = 'That is not a setup link. It looks like https://…/fast-capture/#d=…&k=…';
+        // Say what arrived (never the key: only the text before any # is shown), so the cause is clear.
+        var seen = text.split('#')[0].replace(/\s+/g, ' ').slice(0, 60);
+        var bare = /fast-capture\/?$/.test(seen.trim()) && text.indexOf('#') < 0;
+        $('tlSettingsNote').textContent = bare
+          ? 'That is the app\'s address without the key (the part after # is missing). Where this phone is already connected, tap ⚙ then Copy this phone\'s link, and paste that here.'
+          : 'That is not a setup link. A setup link looks like https://…/fast-capture/#d=…&k=… What was pasted starts with: "' + seen + '"';
         return false;
       }
     } catch (e) { $('tlSettingsNote').textContent = e.message; return false; }
