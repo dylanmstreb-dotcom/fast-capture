@@ -246,6 +246,22 @@
     if (!/[?&]from=app/.test(pricingLink.href)) pricingLink.href += (pricingLink.href.indexOf('?') >= 0 ? '&' : '?') + 'from=app';
   }, true);
   $('tlShutter').onclick = takeShot;
+  // Camera screen: quick taps must never zoom. On a touch screen the shutter fires on touchend and the
+  // browser's own tap handling (which can read two quick taps as a zoom) is cancelled; any other quick
+  // second tap or pinch on this screen is ignored.
+  (function () {
+    var cam = $('tlCam'), last = 0;
+    cam.addEventListener('touchend', function (event) {
+      var now = Date.now(), quick = now - last < 400;
+      last = now;
+      if (event.target.closest && event.target.closest('#tlShutter')) { event.preventDefault(); takeShot(); return; }
+      if (quick && !(event.target.closest && event.target.closest('button'))) event.preventDefault();
+    }, { passive: false });
+    cam.addEventListener('dblclick', function (event) { event.preventDefault(); });
+    ['gesturestart', 'gesturechange'].forEach(function (name) {
+      document.addEventListener(name, function (event) { event.preventDefault(); }, { passive: false });
+    });
+  }());
   $('tlDone').onclick = function () { closeCamera(true); };
   $('tlGear').onclick = function () { showSettings(''); };
   $('tlSettingsSave').onclick = saveSettings;
