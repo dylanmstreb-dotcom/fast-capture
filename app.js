@@ -206,6 +206,14 @@
 
   // ---------- Wire up ----------
   $('tlBurst').onclick = openCamera;
+  // Pricing is still the Google page. Open it in its own view, so this app (and the item being
+  // captured) stays open underneath, and tell the page it was opened from the app.
+  var pricingLink = $('pricingLink');
+  if (pricingLink) pricingLink.addEventListener('click', function () {
+    pricingLink.target = '_blank';
+    pricingLink.rel = 'noopener';
+    if (!/[?&]from=app/.test(pricingLink.href)) pricingLink.href += (pricingLink.href.indexOf('?') >= 0 ? '&' : '?') + 'from=app';
+  }, true);
   $('tlShutter').onclick = takeShot;
   $('tlDone').onclick = function () { closeCamera(true); };
   $('tlGear').onclick = function () { showSettings(''); };
