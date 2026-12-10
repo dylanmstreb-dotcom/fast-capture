@@ -1,6 +1,6 @@
 // Fast Capture app service worker: the app opens with no signal. Uploads are never cached
 // (they are POSTs to Google, handled by the page's own outbox).
-const CACHE = 'tl-capture-2026.12.10-b147931';
+const CACHE = 'tl-capture-2026.12.10-e5c9c38';
 const SHELL = ['./', 'index.html', 'shim.js', 'app.js', 'app.css', 'manifest.webmanifest', 'icon-180.png', 'icon-192.png', 'icon-512.png'];
 self.addEventListener('install', e => { self.skipWaiting(); e.waitUntil(caches.open(CACHE).then(c => c.addAll(SHELL))); });
 self.addEventListener('activate', e => e.waitUntil(

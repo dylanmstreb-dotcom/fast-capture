@@ -2,8 +2,8 @@
 // The Fast Capture page is the same file as the Apps Script one (built by tools/build-pwa.mjs);
 // every google.script.run call it makes is sent to the Apps Script "app door" (Api.gs doPost) instead.
 // Settings (door address + key) are stored on this phone only. A setup link
-//   https://<app>/#setup=<base64 of {"url": "...exec", "key": "...", "pricing": "...exec (optional)"}>
-// fills them in once; the #setup part never leaves the phone (browsers don't send # to servers).
+//   https://<app>/#d=<Apps Script deployment id>&k=<key>   (see takeSetupLink for the older long form)
+// fills them in once; the # part never leaves the phone (browsers don't send # to servers).
 (function () {
   'use strict';
   var KEY = 'tlApp.settings';
@@ -21,17 +21,38 @@
   }
   function writeSettings(s) { localStorage.setItem(KEY, JSON.stringify(s)); }
 
-  // A #setup= link: store it, then remove it from the address bar (and from history).
+  // A setup link: store it, then remove it from the address bar (and from history).
+  // Short form (preferred):  #d=<deployment id>&k=<key>[&p=<pricing deployment id>]
+  // Long form (older links): #setup=<base64 of {"url","key","pricing"}>, padding optional.
   (function takeSetupLink() {
-    var m = String(location.hash || '').match(/[#&]setup=([^&]+)/);
-    if (!m) return;
+    var hash = String(location.hash || '').replace(/^#/, '');
+    if (!hash) return;
+    var params = {};
+    hash.split('&').forEach(function (part) {
+      var at = part.indexOf('=');
+      if (at > 0) params[part.slice(0, at)] = part.slice(at + 1);
+    });
+    var data = null;
     try {
-      var data = JSON.parse(decodeURIComponent(escape(atob(decodeURIComponent(m[1]).replace(/-/g, '+').replace(/_/g, '/')))));
-      if (data && data.url && data.key) {
-        writeSettings({ url: String(data.url).trim(), key: String(data.key).trim(), pricing: String(data.pricing || '').trim(), setAt: new Date().toISOString() });
-        window.__tlSetupJustSaved = true;
+      if (params.d && params.k) {
+        var exec = function (id) { return 'https://script.google.com/macros/s/' + decodeURIComponent(id).trim() + '/exec'; };
+        data = { url: exec(params.d), key: decodeURIComponent(params.k), pricing: params.p ? exec(params.p) : '' };
+      } else if (params.setup) {
+        var b64 = decodeURIComponent(params.setup).replace(/\s+/g, '').replace(/-/g, '+').replace(/_/g, '/');
+        while (b64.length % 4) b64 += '=';
+        var bin = atob(b64), bytes = [];
+        for (var i = 0; i < bin.length; i++) bytes.push('%' + ('0' + bin.charCodeAt(i).toString(16)).slice(-2));
+        data = JSON.parse(decodeURIComponent(bytes.join('')));
+      } else {
+        return; // some other #, not ours
       }
-    } catch (e) { window.__tlSetupError = 'That setup link could not be read.'; }
+      if (!data || !data.url || !data.key) throw new Error('missing address or key');
+      writeSettings({ url: String(data.url).trim(), key: String(data.key).trim(), pricing: String(data.pricing || '').trim(), setAt: new Date().toISOString() });
+      window.__tlSetupJustSaved = true;
+    } catch (e) {
+      window.__tlSetupError = 'That setup link could not be read (' + (e && e.message ? e.message : 'unknown error') +
+        '). It may have been cut off when it was copied; ask for a new one.';
+    }
     history.replaceState(null, '', location.pathname + location.search);
   }());
 
