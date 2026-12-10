@@ -1,0 +1,183 @@
+// Fast Capture app (PWA): burst camera, connection settings, service worker.
+// Runs after the Fast Capture page script, which exposes window.__tlAddPhotoFiles and window.__tlPhotoCount.
+(function () {
+  'use strict';
+  var MAX_PHOTOS = 12;
+  var OUT_LONGEST = 1600; // the page shrinks to 1600 px too; this keeps the hand-off cheap
+  var $ = function (id) { return document.getElementById(id); };
+
+  // ---------- Burst camera ----------
+  var stream = null, shots = [], busy = false;
+
+  function room() { return Math.max(0, MAX_PHOTOS - (window.__tlPhotoCount ? window.__tlPhotoCount() : 0)); }
+
+  function openCamera() {
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+      // No camera API (old browser, or not https): fall back to the phone's own camera, one shot at a time.
+      $('photo').click();
+      return;
+    }
+    if (!room()) { toast('That is the most photos for one item (' + MAX_PHOTOS + ').'); return; }
+    shots = [];
+    $('tlCam').hidden = false;
+    document.documentElement.style.overflow = 'hidden';
+    renderStrip();
+    navigator.mediaDevices.getUserMedia({
+      audio: false,
+      video: { facingMode: { ideal: 'environment' }, width: { ideal: 4032 }, height: { ideal: 3024 } }
+    }).then(function (s) {
+      stream = s;
+      var v = $('tlVideo');
+      v.srcObject = s;
+      return v.play();
+    }).catch(function (e) {
+      closeCamera(false);
+      toast('The camera did not open (' + (e && e.name || 'error') + '). Using the phone camera instead.');
+      $('photo').click();
+    });
+  }
+
+  function stopStream() {
+    if (stream) stream.getTracks().forEach(function (t) { t.stop(); });
+    stream = null;
+    $('tlVideo').srcObject = null;
+  }
+
+  function closeCamera(keep) {
+    stopStream();
+    $('tlCam').hidden = true;
+    document.documentElement.style.overflow = '';
+    var taken = shots.map(function (s) { return s.blob; });
+    shots.forEach(function (s) { URL.revokeObjectURL(s.url); });
+    shots = [];
+    if (keep && taken.length && window.__tlAddPhotoFiles) window.__tlAddPhotoFiles(taken);
+  }
+
+  function takeShot() {
+    var v = $('tlVideo');
+    if (busy || !stream || !v.videoWidth || shots.length >= room()) return;
+    busy = true;
+    $('tlShutter').classList.add('busy');
+    $('tlFlash').classList.add('on');
+    setTimeout(function () { $('tlFlash').classList.remove('on'); }, 70);
+    var w = v.videoWidth, h = v.videoHeight;
+    var scale = Math.min(1, OUT_LONGEST / Math.max(w, h));
+    var c = document.createElement('canvas');
+    c.width = Math.round(w * scale);
+    c.height = Math.round(h * scale);
+    c.getContext('2d').drawImage(v, 0, 0, c.width, c.height);
+    c.toBlob(function (blob) {
+      c.width = c.height = 0;
+      busy = false;
+      $('tlShutter').classList.remove('busy');
+      if (!blob) { toast('That shot failed. Try again.'); return; }
+      shots.push({ blob: blob, url: URL.createObjectURL(blob) });
+      renderStrip();
+    }, 'image/jpeg', 0.92);
+  }
+
+  function renderStrip() {
+    var strip = $('tlStrip');
+    var limit = room();
+    strip.innerHTML = '';
+    shots.forEach(function (s, i) {
+      var d = document.createElement('div');
+      d.className = 'tl-thumb';
+      var img = document.createElement('img');
+      img.src = s.url;
+      img.alt = 'Shot ' + (i + 1);
+      var x = document.createElement('button');
+      x.type = 'button';
+      x.className = 'tl-x';
+      x.setAttribute('aria-label', 'Delete shot ' + (i + 1));
+      x.textContent = '×';
+      x.onclick = function () { URL.revokeObjectURL(s.url); shots.splice(i, 1); renderStrip(); };
+      d.appendChild(img);
+      d.appendChild(x);
+      strip.appendChild(d);
+    });
+    strip.scrollLeft = strip.scrollWidth;
+    var already = MAX_PHOTOS - limit;
+    $('tlCount').textContent = (already + shots.length) + ' / ' + MAX_PHOTOS;
+    $('tlShutter').disabled = shots.length >= limit;
+    $('tlDone').textContent = shots.length ? 'Use ' + shots.length : 'Close';
+  }
+
+  // ---------- Settings ----------
+  function showSettings(message) {
+    var s = window.tlApp.readSettings();
+    $('tlUrl').value = s.url || '';
+    $('tlKey').value = s.key || '';
+    $('tlPricing').value = s.pricing || '';
+    $('tlSettingsNote').textContent = message || '';
+    $('tlSettings').hidden = false;
+  }
+
+  function saveSettings() {
+    var url = $('tlUrl').value.trim();
+    var key = $('tlKey').value.trim();
+    if (!/^https:\/\/script\.google\.com\/macros\/s\/[\w-]+\/exec$/.test(url)) {
+      $('tlSettingsNote').textContent = 'The address should look like https://script.google.com/macros/s/…/exec';
+      return;
+    }
+    if (key.length < 24) { $('tlSettingsNote').textContent = 'The key is at least 24 characters.'; return; }
+    window.tlApp.writeSettings({ url: url, key: key, pricing: $('tlPricing').value.trim(), setAt: new Date().toISOString() });
+    testConnection();
+  }
+
+  function testConnection() {
+    $('tlSettingsNote').textContent = 'Checking…';
+    var t0 = Date.now();
+    window.tlApp.post('ping', {}).then(function (r) {
+      var who = window.__tlServer && window.__tlServer.user ? ' as ' + window.__tlServer.user : '';
+      $('tlSettingsNote').textContent = 'Connected' + who + ' · server ' + r.version + ' · ' + (Date.now() - t0) + ' ms';
+      updateBadge();
+      var ob = $('outbox'); if (ob) ob.click(); // retry anything waiting
+    }, function (e) {
+      $('tlSettingsNote').textContent = e.message;
+    });
+  }
+
+  function updateBadge() {
+    var s = window.tlApp.readSettings();
+    var b = $('tlGear');
+    b.classList.toggle('warn', !(s.url && s.key));
+    b.title = s.url && s.key ? 'Connection settings' : 'Not connected: add the app key';
+  }
+
+  var toastTimer = null;
+  function toast(text) {
+    var t = $('tlToast');
+    t.textContent = text;
+    t.hidden = false;
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(function () { t.hidden = true; }, 4000);
+  }
+
+  // ---------- Wire up ----------
+  $('tlBurst').onclick = openCamera;
+  $('tlShutter').onclick = takeShot;
+  $('tlDone').onclick = function () { closeCamera(true); };
+  $('tlGear').onclick = function () { showSettings(''); };
+  $('tlSettingsSave').onclick = saveSettings;
+  $('tlSettingsTest').onclick = testConnection;
+  $('tlSettingsClose').onclick = function () { $('tlSettings').hidden = true; };
+  window.addEventListener('tl-not-allowed', function () {
+    updateBadge();
+    if ($('tlSettings').hidden) toast('This phone\'s app key was refused. Tap ⚙ to check it.');
+  });
+  // If the app goes to the background mid-burst, keep what was taken.
+  document.addEventListener('visibilitychange', function () {
+    if (document.hidden && !$('tlCam').hidden) closeCamera(true);
+  });
+
+  updateBadge();
+  $('tlBuild').textContent = 'App build ' + (window.TL_APP_BUILD || 'dev');
+  if (window.__tlSetupJustSaved) { toast('Connected this phone. Checking…'); showSettings(''); testConnection(); }
+  else if (window.__tlSetupError) showSettings(window.__tlSetupError);
+  else { var s0 = window.tlApp.readSettings(); if (!(s0.url && s0.key)) showSettings('Add the app address and this phone\'s key (or open the setup link you were sent).'); }
+
+  if ('serviceWorker' in navigator && window.isSecureContext) {
+    navigator.serviceWorker.register('sw.js').catch(function () {});
+  }
+}());
