@@ -103,6 +103,10 @@
     $('tlDone').textContent = shots.length ? 'Use ' + shots.length : 'Close';
   }
 
+  function isStandalone() {
+    return (window.matchMedia && matchMedia('(display-mode: standalone)').matches) || navigator.standalone === true;
+  }
+
   // ---------- Settings ----------
   function showSettings(message) {
     var s = window.tlApp.readSettings();
@@ -113,7 +117,47 @@
     $('tlSettings').hidden = false;
   }
 
+  // A pasted setup link (whole link, or just the part after #) connects the phone in one step.
+  function useSetupLink(text) {
+    text = String(text || '').trim();
+    if (!text) { $('tlSettingsNote').textContent = 'Nothing to paste yet. Copy the setup link first.'; return false; }
+    try {
+      if (!window.tlApp.applySetupLink(text)) {
+        $('tlSettingsNote').textContent = 'That is not a setup link. It looks like https://…/fast-capture/#d=…&k=…';
+        return false;
+      }
+    } catch (e) { $('tlSettingsNote').textContent = e.message; return false; }
+    $('tlLink').value = '';
+    showSettings('');
+    testConnection();
+    return true;
+  }
+
+  function pasteSetupLink() {
+    if (!navigator.clipboard || !navigator.clipboard.readText) {
+      $('tlSettingsNote').textContent = 'Paste the link into the box below instead.';
+      $('tlLink').focus();
+      return;
+    }
+    navigator.clipboard.readText().then(useSetupLink, function () {
+      $('tlSettingsNote').textContent = 'The phone did not allow pasting. Paste the link into the box below instead.';
+      $('tlLink').focus();
+    });
+  }
+
+  function copySetupLink() {
+    var link = window.tlApp.setupLink();
+    if (!link) { $('tlSettingsNote').textContent = 'This phone is not connected yet, so there is no link to copy.'; return; }
+    var done = function () { $('tlSettingsNote').textContent = 'Copied. It holds this phone\'s key, so only paste it into your own app.'; };
+    var manual = function () { $('tlLink').value = link; $('tlLink').focus(); $('tlLink').select(); $('tlSettingsNote').textContent = 'Copy the link from the box below.'; };
+    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(link).then(done, manual);
+    else manual();
+  }
+
   function saveSettings() {
+    // A setup link pasted into the box (or into the address box) wins over the hand-typed fields.
+    var pasted = $('tlLink').value.trim() || ($('tlUrl').value.indexOf('#') >= 0 ? $('tlUrl').value.trim() : '');
+    if (pasted) { useSetupLink(pasted); return; }
     var url = $('tlUrl').value.trim();
     var key = $('tlKey').value.trim();
     if (!/^https:\/\/script\.google\.com\/macros\/s\/[\w-]+\/exec$/.test(url)) {
@@ -130,7 +174,8 @@
     var t0 = Date.now();
     window.tlApp.post('ping', {}).then(function (r) {
       var who = window.__tlServer && window.__tlServer.user ? ' as ' + window.__tlServer.user : '';
-      $('tlSettingsNote').textContent = 'Connected' + who + ' · server ' + r.version + ' · ' + (Date.now() - t0) + ' ms';
+      $('tlSettingsNote').textContent = 'Connected' + who + ' · server ' + r.version + ' · ' + (Date.now() - t0) + ' ms' +
+        (isStandalone() ? '' : '. To use the home-screen app: tap Copy this phone\'s link here, open the app from the Home Screen, then tap Paste setup link there.');
       updateBadge();
       var ob = $('outbox'); if (ob) ob.click(); // retry anything waiting
     }, function (e) {
@@ -161,6 +206,9 @@
   $('tlGear').onclick = function () { showSettings(''); };
   $('tlSettingsSave').onclick = saveSettings;
   $('tlSettingsTest').onclick = testConnection;
+  $('tlPasteLink').onclick = pasteSetupLink;
+  $('tlCopyLink').onclick = copySetupLink;
+  $('tlLink').addEventListener('paste', function () { setTimeout(function () { if ($('tlLink').value.trim()) useSetupLink($('tlLink').value); }, 0); });
   $('tlSettingsClose').onclick = function () { $('tlSettings').hidden = true; };
   window.addEventListener('tl-not-allowed', function () {
     updateBadge();
@@ -175,7 +223,7 @@
   $('tlBuild').textContent = 'App build ' + (window.TL_APP_BUILD || 'dev');
   if (window.__tlSetupJustSaved) { toast('Connected this phone. Checking…'); showSettings(''); testConnection(); }
   else if (window.__tlSetupError) showSettings(window.__tlSetupError);
-  else { var s0 = window.tlApp.readSettings(); if (!(s0.url && s0.key)) showSettings('Add the app address and this phone\'s key (or open the setup link you were sent).'); }
+  else { var s0 = window.tlApp.readSettings(); if (!(s0.url && s0.key)) showSettings('This phone is not connected yet.'); }
 
   if ('serviceWorker' in navigator && window.isSecureContext) {
     navigator.serviceWorker.register('sw.js').catch(function () {});

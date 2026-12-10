@@ -1805,13 +1805,22 @@
   <div class="tl-sheet" id="tlSettings" hidden>
     <div class="tl-panel" role="dialog" aria-labelledby="tlSettingsTitle">
       <h2 id="tlSettingsTitle">Connect this phone</h2>
-      <p>Stored on this phone only. The easiest way is to open the setup link you were sent.</p>
+      <p>Stored on this phone only. Copy the setup link you were sent, then tap Paste setup link.</p>
+      <div class="tl-row tl-row-top">
+        <button type="button" class="tl-primary" id="tlPasteLink">Paste setup link</button>
+        <button type="button" class="tl-secondary" id="tlCopyLink">Copy this phone's link</button>
+      </div>
+      <label for="tlLink">Or paste the setup link here</label>
+      <input id="tlLink" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="https://…/fast-capture/#d=…">
+      <details class="tl-manual">
+        <summary>Type the address and key by hand</summary>
       <label for="tlUrl">App address</label>
       <input id="tlUrl" type="url" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="https://script.google.com/macros/s/…/exec">
       <label for="tlKey">This phone's key</label>
       <input id="tlKey" type="password" autocomplete="off" autocapitalize="off" spellcheck="false">
       <label for="tlPricing">Pricing page address (optional)</label>
       <input id="tlPricing" type="url" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Same as the app address">
+      </details>
       <div class="tl-note" id="tlSettingsNote" role="status" aria-live="polite"></div>
       <div class="tl-row">
         <button type="button" class="tl-secondary" id="tlSettingsClose">Close</button>
@@ -1821,7 +1830,7 @@
     </div>
   </div>
   <div class="tl-toast" id="tlToast" role="status" aria-live="polite" hidden></div>
-  <script>window.TL_APP_BUILD = "2026.12.10-e5c9c38";</script>
+  <script>window.TL_APP_BUILD = "2026.12.10-0b8a32c";</script>
   <script src="app.js"></script>
 </body>
 </html>

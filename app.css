@@ -11,7 +11,8 @@ button.photo-button small { color: #cfe3d8; }
 .tl-cam { position: fixed; inset: 0; z-index: 100; display: flex; flex-direction: column; background: #000; color: #fff; }
 .tl-cam[hidden], .tl-sheet[hidden], .tl-toast[hidden] { display: none; }
 .tl-view { position: relative; flex: 1; overflow: hidden; }
-.tl-view video { width: 100%; height: 100%; object-fit: cover; display: block; }
+/* contain, not cover: the viewfinder shows the whole frame, exactly what gets saved. */
+.tl-view video { width: 100%; height: 100%; object-fit: contain; display: block; background: #000; }
 .tl-flash { position: absolute; inset: 0; background: #fff; opacity: 0; pointer-events: none; transition: opacity .12s; }
 .tl-flash.on { opacity: .65; transition: none; }
 .tl-top { position: absolute; top: 0; left: 0; right: 0; display: flex; justify-content: flex-end;
@@ -45,3 +46,7 @@ button.photo-button small { color: #cfe3d8; }
 .tl-note { min-height: 18px; margin-top: 10px; color: var(--forest-2); font-size: 13px; font-weight: 700; }
 .tl-toast { position: fixed; left: 50%; bottom: max(18px, env(safe-area-inset-bottom)); z-index: 110; transform: translateX(-50%);
   max-width: 92vw; padding: 10px 14px; border-radius: 12px; background: #17201d; color: #fff; font-size: 14px; }
+.tl-row-top { margin-top: 0; }
+.tl-manual { margin-top: 12px; }
+.tl-manual summary { color: var(--forest-2); font-size: 13px; font-weight: 700; cursor: pointer; }
+.tl-panel { max-height: 92vh; overflow-y: auto; }
