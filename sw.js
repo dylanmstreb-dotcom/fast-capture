@@ -1,7 +1,7 @@
 // Fast Capture app service worker. The app opens from the copy saved on the phone, at once, with
 // or without signal. A new build is fetched in the background and used from the next launch.
 // Uploads are never cached (they are POSTs to Google, handled by the page's own outbox).
-const CACHE = 'tl-capture-2026.12.10-ad94713';
+const CACHE = 'tl-capture-2026.12.10-35445f0';
 const SHELL = ['./', 'index.html', 'pricing.html', 'shim.js', 'app.js', 'app.css', 'pricing-app.js', 'manifest.webmanifest', 'icon-180.png', 'icon-192.png', 'icon-512.png'];
 self.addEventListener('install', e => {
   self.skipWaiting();
