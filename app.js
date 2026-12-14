@@ -8,6 +8,9 @@
 
   // ---------- Burst camera ----------
   var stream = null, shots = [], busy = false;
+  // One tap = one photo: a tap fires on touchend, and the phone may still send its own click a moment
+  // later. That click is ignored, and two shots can never be closer than MIN_GAP_MS.
+  var lastShotAt = 0, lastTouchAt = 0, MIN_GAP_MS = 500;
 
   function room() { return Math.max(0, MAX_PHOTOS - (window.__tlPhotoCount ? window.__tlPhotoCount() : 0)); }
 
@@ -55,7 +58,10 @@
 
   function takeShot() {
     var v = $('tlVideo');
+    var now = Date.now();
+    if (now - lastShotAt < MIN_GAP_MS) return;
     if (busy || !stream || !v.videoWidth || shots.length >= room()) return;
+    lastShotAt = now;
     busy = true;
     $('tlShutter').classList.add('busy');
     $('tlFlash').classList.add('on');
@@ -245,7 +251,10 @@
     pricingLink.rel = 'noopener';
     if (!/[?&]from=app/.test(pricingLink.href)) pricingLink.href += (pricingLink.href.indexOf('?') >= 0 ? '&' : '?') + 'from=app';
   }, true);
-  $('tlShutter').onclick = takeShot;
+  $('tlShutter').onclick = function () {
+    if (Date.now() - lastTouchAt < 1000) return; // the click that follows a tap already handled on touchend
+    takeShot();
+  };
   // Camera screen: quick taps must never zoom. On a touch screen the shutter fires on touchend and the
   // browser's own tap handling (which can read two quick taps as a zoom) is cancelled; any other quick
   // second tap or pinch on this screen is ignored.
@@ -254,7 +263,7 @@
     cam.addEventListener('touchend', function (event) {
       var now = Date.now(), quick = now - last < 400;
       last = now;
-      if (event.target.closest && event.target.closest('#tlShutter')) { event.preventDefault(); takeShot(); return; }
+      if (event.target.closest && event.target.closest('#tlShutter')) { event.preventDefault(); lastTouchAt = now; takeShot(); return; }
       if (quick && !(event.target.closest && event.target.closest('button'))) event.preventDefault();
     }, { passive: false });
     cam.addEventListener('dblclick', function (event) { event.preventDefault(); });
